@@ -69,6 +69,7 @@ val all_colors = mapOf(
 
 var startPosition: DrawingPoint? = null
 var endPosition: DrawingPoint? = null
+const val AI_IMPORTED_DRAWING_URI_KEY = "ai_imported_drawing_uri"
 
 @Composable
 fun DrawingRoute(viewModel: DrawingViewModel, onFinished: () -> Unit = {}, myNav: NavHostController)
@@ -114,7 +115,19 @@ fun DrawingView(
     val importDrawingLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.OpenDocument()
     ) { uri ->
-        uri?.let(vm::importDrawing)
+        uri?.let {
+            vm.clearImportedImage()
+            vm.importDrawing(it)
+        }
+    }
+
+    val importImageLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.GetContent()
+    ) { uri ->
+        uri?.let {
+            vm.importImage(it)
+            nav.navigate("ai")
+        }
     }
 
     // Records the canvas (including its white background) so it can be sent to the Vision API
@@ -243,6 +256,13 @@ fun DrawingView(
                 }
             ) {
                 Text("Export")
+            }
+            Button(
+                onClick = {
+                    importImageLauncher.launch("image/*")
+                }
+            ) {
+                Text("Import Image")
             }
             Button(
                 onClick = {
