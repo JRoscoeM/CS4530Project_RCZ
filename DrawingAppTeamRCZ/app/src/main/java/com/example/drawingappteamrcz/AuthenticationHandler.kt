@@ -4,9 +4,18 @@ import com.google.firebase.Firebase
 import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.auth.auth
 
+data class AuthState(
+    val isLoggedIn: Boolean = false,
+    val isLoading: Boolean = false,
+    val error: String? = null
+)
+
 class AuthenticationHandler
 {
     private val auth: FirebaseAuth = Firebase.auth
+
+    fun isSignedIn() = auth.currentUser != null
+
     fun signUpUser(
         email: String,
         password: String,
@@ -20,15 +29,40 @@ class AuthenticationHandler
             return
         } else
         {
-            auth.createUserWithEmailAndPassword(email, password)
+            auth.createUserWithEmailAndPassword(email.trim(), password)
                 .addOnCompleteListener { task ->
                     if (task.isSuccessful)
                     {
-                        val user = auth.currentUser
                         onSuccess()
                     } else
                     {
                         onFailure(task.exception?.localizedMessage ?: "Sign-up Failed!")
+                    }
+                }
+        }
+    }
+
+    fun signInUser(
+        email: String,
+        password: String,
+        onSuccess: () -> Unit,
+        onFailure: (String) -> Unit
+    )
+    {
+        if (email.isBlank() || password.isBlank())
+        {
+            onFailure("Enter your email and password.")
+            return
+        } else
+        {
+            auth.signInWithEmailAndPassword(email.trim(), password)
+                .addOnCompleteListener { task ->
+                    if (task.isSuccessful)
+                    {
+                        onSuccess()
+                    } else
+                    {
+                        onFailure(task.exception?.localizedMessage ?: "Sign-in Failed!")
                     }
                 }
         }

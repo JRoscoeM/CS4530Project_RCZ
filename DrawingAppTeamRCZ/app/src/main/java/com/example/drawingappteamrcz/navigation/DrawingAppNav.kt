@@ -57,13 +57,17 @@ fun DrawingAppNav(
         }
         composable("splash") {
             SplashView {
-                myNavController.navigate("dashboard") {
+                myNavController.navigate("auth") {
                     popUpTo("splash") { inclusive = true }
                 }
             }
         }
         composable("auth") {
-            AuthView(vm = myVM)
+            AuthView(vm = myVM) {
+                myNavController.navigate("dashboard") {
+                    popUpTo("auth") { inclusive = true }
+                }
+            }
         }
     }
 

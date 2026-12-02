@@ -25,12 +25,6 @@ class MainActivity : ComponentActivity()
         enableEdgeToEdge()
         setContent {
             DrawingAppTeamRCZTheme {
-                val myVM: DrawingViewModel by viewModels {
-                    DrawingViewModelProvider.Factory
-                }
-                val myNavController = rememberNavController()
-
-                DrawingAppNav(myVM, myNavController, "drawing")
                 DrawingApp(modifier = Modifier.fillMaxSize())
             }
             }
@@ -40,7 +34,7 @@ class MainActivity : ComponentActivity()
 @Composable
 fun DrawingApp(modifier: Modifier = Modifier) {
     val navController = rememberNavController()
-    val drawingViewModel: DrawingViewModel = viewModel()
+    val drawingViewModel: DrawingViewModel = viewModel(factory = DrawingViewModelProvider.Factory)
 
     DrawingAppNav(drawingViewModel, navController, "splash", modifier)
 }

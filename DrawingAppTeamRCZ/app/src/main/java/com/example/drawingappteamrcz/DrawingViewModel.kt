@@ -122,6 +122,7 @@ class DrawingViewModel(
     private val visionService: VisionService
 ) : ViewModel()
 {
+    private val authHandler = AuthenticationHandler()
 
     //    private val client = APIClient.client
     private val dao = repository
@@ -129,14 +130,60 @@ class DrawingViewModel(
 
     // TODO is the above line redundant?
     private val _uiState = MutableStateFlow(DrawingUiState())
+    private val _authState = MutableStateFlow(AuthState(isLoggedIn = authHandler.isSignedIn()))
 
     val uiState: StateFlow<DrawingUiState> = _uiState.asStateFlow()
+    val authState: StateFlow<AuthState> = _authState.asStateFlow()
     val drawingsReadOnly: Flow<List<DrawingEntity>> = dao.getAllDrawings().stateIn(
         viewModelScope,
         SharingStarted.WhileSubscribed(), // TODO give WhileSubscribed() a param?
         emptyList()
     )
     // TODO make me private? getDrawings() is an accessor for this
+
+    // ---------- Start Auth Functions ---------
+    fun signUp(
+        username: String,
+        password: String
+    )
+    {
+        _authState.update { it.copy(isLoading = true, error = null) }
+        authHandler.signUpUser(
+            username,
+            password,
+            { _authState.update { it.copy(isLoading = false, isLoggedIn = true) } },
+            { msg ->
+                _authState.update {
+                    it.copy(
+                        isLoading = false,
+                        isLoggedIn = false,
+                        error = msg
+                    )
+                }
+            })
+    }
+
+    fun signIn(
+        username: String,
+        password: String
+    )
+    {
+        _authState.update { it.copy(isLoading = true, error = null) }
+        authHandler.signInUser(
+            username,
+            password,
+            { _authState.update { it.copy(isLoading = false, isLoggedIn = true) } },
+            { msg ->
+                _authState.update {
+                    it.copy(
+                        isLoading = false,
+                        isLoggedIn = false,
+                        error = msg
+                    )
+                }
+            })
+    }
+    // ---------- End Auth Functions ---------
 
     // ----------- Start Data Functions ------------
     fun getDrawings(): Flow<List<DrawingEntity>>
@@ -293,9 +340,11 @@ class DrawingViewModel(
                         it.copy(
                             isDetecting = false,
                             detectedObjects = objects,
-                            visionResult = if (objects.isEmpty()) {
+                            visionResult = if (objects.isEmpty())
+                            {
                                 "No objects detected."
-                            } else {
+                            } else
+                            {
                                 objects.joinToString("\n") { obj ->
                                     "${obj.name} — ${(obj.score * 100).roundToInt()}%"
                                 }
@@ -379,9 +428,11 @@ class DrawingViewModel(
         }
     }
 
-    fun importImage(uri: Uri) {
+    fun importImage(uri: Uri)
+    {
         viewModelScope.launch(Dispatchers.IO) {
-            try {
+            try
+            {
                 val bitmap = contentResolver.openInputStream(uri)
                     ?.use { inputStream ->
                         BitmapFactory.decodeStream(inputStream)
@@ -394,7 +445,8 @@ class DrawingViewModel(
                         imageImportError = null
                     )
                 }
-            } catch (exception: Exception) {
+            } catch (exception: Exception)
+            {
                 Log.e(IMPORT_TAG, "Unable to import image", exception)
 
                 _uiState.update {
@@ -407,7 +459,8 @@ class DrawingViewModel(
         }
     }
 
-    fun clearImportedImage() {
+    fun clearImportedImage()
+    {
         _uiState.update {
             it.copy(
                 importedImage = null,
@@ -477,7 +530,6 @@ class DrawingViewModel(
             }
         }
     }
-
 
 
     private companion object
