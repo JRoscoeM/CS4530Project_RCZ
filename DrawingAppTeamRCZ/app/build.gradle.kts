@@ -53,6 +53,7 @@ android {
 }
 
 dependencies {
+    implementation(platform(libs.androidx.compose.bom))
     implementation(libs.androidx.activity.compose)
     implementation(libs.androidx.compose.material3)
     implementation(libs.androidx.compose.ui)
@@ -84,6 +85,7 @@ dependencies {
 
     ksp(libs.androidx.room3.compiler)
 
+    androidTestImplementation(libs.ktor.client.mock)
 
     // auth
     implementation(platform(libs.firebase.bom))

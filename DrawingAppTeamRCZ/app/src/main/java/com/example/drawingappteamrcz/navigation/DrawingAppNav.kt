@@ -11,6 +11,7 @@ import com.example.drawingappteamrcz.composables.SplashView
 import androidx.compose.ui.Modifier
 import com.example.drawingappteamrcz.composables.AIView
 import com.example.drawingappteamrcz.composables.AI_IMPORTED_DRAWING_URI_KEY
+import com.example.drawingappteamrcz.composables.AuthView
 import com.example.drawingappteamrcz.composables.DrawingRoute
 
 @Composable
@@ -60,6 +61,9 @@ fun DrawingAppNav(
                     popUpTo("splash") { inclusive = true }
                 }
             }
+        }
+        composable("auth") {
+            AuthView(vm = myVM)
         }
     }
 
