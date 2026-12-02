@@ -5,6 +5,7 @@ plugins {
     alias(libs.plugins.kotlin.compose)
     alias(libs.plugins.kotlin.serialization)
     alias(libs.plugins.ksp)
+    alias(libs.plugins.google.services) // Required for Firebase
 }
 
 android {
@@ -52,7 +53,6 @@ android {
 }
 
 dependencies {
-    implementation(platform(libs.androidx.compose.bom))
     implementation(libs.androidx.activity.compose)
     implementation(libs.androidx.compose.material3)
     implementation(libs.androidx.compose.ui)
@@ -84,5 +84,8 @@ dependencies {
 
     ksp(libs.androidx.room3.compiler)
 
-    androidTestImplementation("io.ktor:ktor-client-mock:3.6.0")
+
+    // auth
+    implementation(platform(libs.firebase.bom))
+    implementation(libs.firebase.auth)
 }
