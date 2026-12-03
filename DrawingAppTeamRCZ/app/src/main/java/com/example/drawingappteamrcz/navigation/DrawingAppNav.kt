@@ -13,6 +13,9 @@ import com.example.drawingappteamrcz.composables.AIView
 import com.example.drawingappteamrcz.composables.AI_IMPORTED_DRAWING_URI_KEY
 import com.example.drawingappteamrcz.composables.AuthView
 import com.example.drawingappteamrcz.composables.DrawingRoute
+import com.example.drawingappteamrcz.composables.CloudView
+import com.example.drawingappteamrcz.CloudViewModel
+import androidx.lifecycle.viewmodel.compose.viewModel
 
 @Composable
 fun DrawingAppNav(
@@ -24,6 +27,7 @@ fun DrawingAppNav(
         composable("dashboard") {
             DashboardView(
                 myVM = myVM,
+                onOpenCloud = { myNavController.navigate("cloud") },
                 onNewDrawing = {
                     myVM.startNewDrawing()
                     myNavController.navigate("drawing")
@@ -68,6 +72,10 @@ fun DrawingAppNav(
                     popUpTo("auth") { inclusive = true }
                 }
             }
+        }
+        composable("cloud") {
+            val cloudViewModel: CloudViewModel = viewModel()
+            CloudView(viewModel = cloudViewModel, onFinished = { myNavController.popBackStack() })
         }
     }
 
