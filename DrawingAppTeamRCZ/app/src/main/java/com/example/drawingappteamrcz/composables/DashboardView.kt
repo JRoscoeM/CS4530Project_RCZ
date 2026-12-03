@@ -36,6 +36,7 @@ import com.example.drawingappteamrcz.DrawingEntity
 @Composable
 fun DashboardView(myVM: DrawingViewModel,
                   onNewDrawing: () -> Unit,
+                  onOpenCloud: () -> Unit,
                   onOpenDrawing: (DrawingEntity) -> Unit)
 {
     val drawings by myVM.getDrawings().collectAsState(initial = emptyList())
@@ -71,6 +72,12 @@ fun DashboardView(myVM: DrawingViewModel,
                 }
             }
         }
+        FloatingActionButton(
+            onClick = onOpenCloud,
+            modifier = Modifier
+                .align(Alignment.BottomStart)
+                .padding(24.dp)
+        ) { Text("Cloud") }
         FloatingActionButton(
             onClick = onNewDrawing,
             modifier = Modifier
