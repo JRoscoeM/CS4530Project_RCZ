@@ -29,6 +29,12 @@ fun DrawingAppNav(
             DashboardView(
                 myVM = myVM,
                 onOpenCloud = { myNavController.navigate("cloud") },
+                onSignOut = {
+                    myVM.signOut()
+                    myNavController.navigate("auth") {
+                        popUpTo("dashboard") { inclusive = true }
+                    }
+                },
                 onNewDrawing = {
                     myVM.startNewDrawing()
                     myNavController.navigate("drawing")

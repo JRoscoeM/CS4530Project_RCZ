@@ -16,6 +16,10 @@ class AuthenticationHandler
 
     fun isSignedIn() = auth.currentUser != null
 
+    fun signOutUser() {
+        auth.signOut()
+    }
+
     fun signUpUser(
         email: String,
         password: String,

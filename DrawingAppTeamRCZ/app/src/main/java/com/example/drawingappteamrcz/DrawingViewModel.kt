@@ -190,6 +190,12 @@ class DrawingViewModel(
                 }
             })
     }
+
+    fun signOut()
+    {
+        authHandler.signOutUser()
+        _authState.update { AuthState(isLoggedIn = false) }
+    }
     // ---------- End Auth Functions ---------
 
     // ----------- Start Data Functions ------------

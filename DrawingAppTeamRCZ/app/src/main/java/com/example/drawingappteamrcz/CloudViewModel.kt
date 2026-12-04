@@ -22,9 +22,13 @@ enum class CloudCategory(val label: String) {
 
 data class CloudUiState(
     val drawings: List<CloudDrawing> = emptyList(),
+    val sharedByMe: List<SharedDrawing> = emptyList(),
+    val sharedWithMe: List<SharedDrawing> = emptyList(),
     val thumbnails: Map<String, Bitmap> = emptyMap(),
-    val loadingThumbnailIds: Set<String> = emptySet(),
+    val loadingThumbnailPaths: Set<String> = emptySet(),
     val isLoading: Boolean = false,
+    val isSharing: Boolean = false,
+    val message: String? = null,
     val error: String? = null
 )
 
@@ -49,52 +53,115 @@ class CloudViewModel(
     val uiState = _uiState.asStateFlow()
 
     init {
-        refreshMyCloudImages()
+        refreshCloudImages()
     }
 
     fun selectCategory(category: CloudCategory) {
         _selectedCategory.value = category
     }
 
-    fun refreshMyCloudImages() {
+    fun refreshCloudImages() {
         val user = Firebase.auth.currentUser
-        if (user == null) {
-            _uiState.update { it.copy(error = "Sign in to view cloud drawings.") }
+        val userEmail = user?.email?.trim()?.lowercase()
+        if (user == null || userEmail.isNullOrBlank()) {
+            _uiState.update { it.copy(error = "Sign in with an email account to view cloud drawings.") }
             return
         }
 
         _uiState.update { it.copy(isLoading = true, error = null) }
         viewModelScope.launch {
-            runCatching { cloudBackupRepository.getMyBackups(user.uid) }
-                .onSuccess { drawings ->
-                    _uiState.update { it.copy(drawings = drawings, isLoading = false) }
+            runCatching {
+                CloudLists(
+                    mine = cloudBackupRepository.getMyBackups(user.uid),
+                    sent = cloudBackupRepository.getSharedByMe(user.uid),
+                    received = cloudBackupRepository.getSharedWithMe(userEmail)
+                )
+            }.onSuccess { lists ->
+                _uiState.update {
+                    it.copy(
+                        drawings = lists.mine,
+                        sharedByMe = lists.sent,
+                        sharedWithMe = lists.received,
+                        isLoading = false
+                    )
+                }
+            }.onFailure { error ->
+                _uiState.update {
+                    it.copy(isLoading = false, error = error.message ?: "Could not load cloud drawings.")
+                }
+            }
+        }
+    }
+
+    fun shareDrawing(drawing: CloudDrawing, receiverEmail: String) {
+        val user = Firebase.auth.currentUser
+        val senderEmail = user?.email?.trim()?.lowercase()
+        if (user == null || senderEmail.isNullOrBlank()) {
+            _uiState.update { it.copy(error = "Sign in with an email account before sharing.") }
+            return
+        }
+
+        _uiState.update { it.copy(isSharing = true, message = null, error = null) }
+        viewModelScope.launch {
+            runCatching {
+                cloudBackupRepository.shareDrawing(drawing, user.uid, senderEmail, receiverEmail)
+            }.onSuccess {
+                _uiState.update { it.copy(isSharing = false, message = "Drawing shared with ${receiverEmail.trim()}.") }
+                refreshCloudImages()
+            }.onFailure { error ->
+                _uiState.update {
+                    it.copy(isSharing = false, error = error.message ?: "Could not share drawing.")
+                }
+            }
+        }
+    }
+
+    fun unshareDrawing(sharedDrawing: SharedDrawing) {
+        val user = Firebase.auth.currentUser ?: return
+        if (sharedDrawing.senderId != user.uid) {
+            _uiState.update { it.copy(error = "Only the sender can unshare a drawing.") }
+            return
+        }
+
+        _uiState.update { it.copy(isSharing = true, message = null, error = null) }
+        viewModelScope.launch {
+            runCatching { cloudBackupRepository.unshare(sharedDrawing.id) }
+                .onSuccess {
+                    _uiState.update { it.copy(isSharing = false, message = "Drawing is no longer shared.") }
+                    refreshCloudImages()
                 }
                 .onFailure { error ->
                     _uiState.update {
-                        it.copy(isLoading = false, error = error.message ?: "Could not load cloud drawings.")
+                        it.copy(isSharing = false, error = error.message ?: "Could not unshare drawing.")
                     }
                 }
         }
     }
 
-    fun loadThumbnail(drawing: CloudDrawing) {
+    fun loadThumbnail(imagePath: String) {
         val state = _uiState.value
-        if (drawing.id in state.thumbnails || drawing.id in state.loadingThumbnailIds) return
+        if (imagePath in state.thumbnails || imagePath in state.loadingThumbnailPaths) return
 
-        _uiState.update { it.copy(loadingThumbnailIds = it.loadingThumbnailIds + drawing.id) }
+        _uiState.update { it.copy(loadingThumbnailPaths = it.loadingThumbnailPaths + imagePath) }
         viewModelScope.launch {
-            imageClient.downloadImage(drawing.imagePath).onSuccess { bitmap ->
+            imageClient.downloadImage(imagePath).onSuccess { bitmap ->
                 _uiState.update {
                     it.copy(
-                        thumbnails = it.thumbnails + (drawing.id to bitmap),
-                        loadingThumbnailIds = it.loadingThumbnailIds - drawing.id
+                        thumbnails = it.thumbnails + (imagePath to bitmap),
+                        loadingThumbnailPaths = it.loadingThumbnailPaths - imagePath
                     )
                 }
             }.onFailure {
                 _uiState.update { state ->
-                    state.copy(loadingThumbnailIds = state.loadingThumbnailIds - drawing.id)
+                    state.copy(loadingThumbnailPaths = state.loadingThumbnailPaths - imagePath)
                 }
             }
         }
     }
+
+    private data class CloudLists(
+        val mine: List<CloudDrawing>,
+        val sent: List<SharedDrawing>,
+        val received: List<SharedDrawing>
+    )
 }

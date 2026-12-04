@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -17,6 +18,7 @@ import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.Button
 import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -37,6 +39,7 @@ import com.example.drawingappteamrcz.DrawingEntity
 fun DashboardView(myVM: DrawingViewModel,
                   onNewDrawing: () -> Unit,
                   onOpenCloud: () -> Unit,
+                  onSignOut: () -> Unit,
                   onOpenDrawing: (DrawingEntity) -> Unit)
 {
     val drawings by myVM.getDrawings().collectAsState(initial = emptyList())
@@ -46,11 +49,14 @@ fun DashboardView(myVM: DrawingViewModel,
             .background(MaterialTheme.colorScheme.background)
     ) {
         Column(Modifier.fillMaxSize()) {
-            Text(
-                text = "My drawings",
-                style = MaterialTheme.typography.headlineMedium,
-                modifier = Modifier.padding(horizontal = 24.dp, vertical = 24.dp)
-            )
+            Row(
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 16.dp),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(text = "My drawings", style = MaterialTheme.typography.headlineMedium)
+                Button(onClick = onSignOut) { Text("Sign out") }
+            }
             if (drawings.isEmpty())
             {
                 EmptyDrawingsMessage(Modifier.weight(1f))
