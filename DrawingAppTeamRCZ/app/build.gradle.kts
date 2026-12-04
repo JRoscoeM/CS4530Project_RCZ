@@ -33,6 +33,13 @@ android {
             "VISION_API_KEY",
             "\"${localProps.getProperty("VISION_API_KEY", "")}\""
         )
+        // Android Emulator reaches a server on this computer through 10.0.2.2.
+        // A physical device can override this in local.properties with KTOR_SERVER_BASE_URL.
+        buildConfigField(
+            "String",
+            "KTOR_SERVER_BASE_URL",
+            "\"${localProps.getProperty("KTOR_SERVER_BASE_URL", "http://10.0.2.2:8080")}\""
+        )
     }
 
     buildTypes {
@@ -90,4 +97,5 @@ dependencies {
     // auth
     implementation(platform(libs.firebase.bom))
     implementation(libs.firebase.auth)
+    implementation(libs.firebase.firestore)
 }

@@ -34,6 +34,7 @@ import com.example.drawingappteamrcz.DrawingViewModel
 fun DashboardView(myVM: DrawingViewModel,
                   onNewDrawing: () -> Unit,
                   onOpenCloud: () -> Unit,
+                  onSignOut: () -> Unit,
                   onOpenDrawing: (DrawingEntity) -> Unit)
 {
     val drawings by myVM.getDrawings().collectAsState(initial = emptyList())
@@ -56,6 +57,7 @@ fun DashboardView(myVM: DrawingViewModel,
                     modifier = Modifier.weight(1f)
                 )
                 TextButton(onClick = onOpenCloud) { Text("Cloud") }
+                TextButton(onClick = onSignOut) { Text("Sign out") }
             }
             if (drawings.isEmpty())
             {

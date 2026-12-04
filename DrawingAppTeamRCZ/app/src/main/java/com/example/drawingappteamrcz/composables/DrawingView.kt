@@ -256,6 +256,19 @@ fun DrawingView(
 
             OutlinedButton(
                 onClick = {
+                    scope.launch {
+                        // copy() converts a possible HARDWARE bitmap into one we can compress
+                        val bitmap = canvasLayer.toImageBitmap().asAndroidBitmap()
+                            .copy(Bitmap.Config.ARGB_8888, false)
+                        vm.saveDrawingToCloud(bitmap)
+                    }
+                },
+                enabled = !uiState.isSavingToCloud
+            ) {
+                Text(if (uiState.isSavingToCloud) "Saving…" else "Save to cloud")
+            }
+            OutlinedButton(
+                onClick = {
                     importDrawingLauncher.launch(arrayOf("application/json"))
                 }
             ) {
@@ -392,8 +405,8 @@ fun DrawingView(
                 }
             }
 
-            // Shown while the drawing is being uploaded to the Vision API
-            if (uiState.isDetecting)
+            // Shown while the drawing is being uploaded (Vision API or cloud backup)
+            if (uiState.isDetecting || uiState.isSavingToCloud)
             {
                 CircularProgressIndicator(Modifier.align(Alignment.Center))
             }
