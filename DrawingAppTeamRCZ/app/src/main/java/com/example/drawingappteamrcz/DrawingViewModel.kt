@@ -37,12 +37,15 @@ import kotlinx.serialization.json.Json
 import java.io.IOException
 import kotlin.math.roundToInt
 import android.graphics.BitmapFactory
+import android.util.Base64
+import java.io.ByteArrayOutputStream
 
 // TODO type of Drawing
 @Serializable
 data class StoredDrawing(
     val name: String,
-    val strokes: List<StoredStroke>
+    val strokes: List<StoredStroke>,
+    val backgroundImageBase64: String? = null
 )
 
 @Serializable
@@ -72,9 +75,12 @@ private val drawingJson = Json {
     ignoreUnknownKeys = true
 }
 
-fun encodeDrawing(strokes: List<Stroke>): String
+fun encodeDrawing(
+    strokes: List<Stroke>,
+    name: String = "",
+    backgroundImage: Bitmap? = null
+): String
 {
-
     val storedStrokes = strokes.map { stroke ->
         StoredStroke(
             points = stroke.points.map { point ->
@@ -85,14 +91,32 @@ fun encodeDrawing(strokes: List<Stroke>): String
             colorArgb = stroke.color.toArgb()
         )
     }
-    return drawingJson.encodeToString(storedStrokes)
+    return drawingJson.encodeToString(
+        StoredDrawing(
+            name = name,
+            strokes = storedStrokes,
+            backgroundImageBase64 = backgroundImage?.toBase64Png()
+        )
+    )
 }
 
 fun decodeDrawing(jsonData: String): List<Stroke>
 {
-    val decodedDrawing = drawingJson.decodeFromString<StoredDrawing>(jsonData)
+    return decodeStoredDrawing(jsonData).strokes.toDrawingStrokes()
+}
 
-    return decodedDrawing.strokes.map { stroke ->
+private fun decodeStoredDrawing(jsonData: String): StoredDrawing {
+    // Older locally saved drawings stored only a JSON array of strokes. Keep them readable.
+    return runCatching { drawingJson.decodeFromString<StoredDrawing>(jsonData) }
+        .getOrElse {
+            StoredDrawing(
+                name = "",
+                strokes = drawingJson.decodeFromString<List<StoredStroke>>(jsonData)
+            )
+        }
+}
+
+private fun List<StoredStroke>.toDrawingStrokes(): List<Stroke> = map { stroke ->
         Stroke(
             points = stroke.points.map { point ->
                 DrawingPoint(point.x, point.y)
@@ -102,7 +126,16 @@ fun decodeDrawing(jsonData: String): List<Stroke>
             color = Color(stroke.colorArgb)
         )
     }
+
+private fun Bitmap.toBase64Png(): String = ByteArrayOutputStream().use { output ->
+    check(compress(Bitmap.CompressFormat.PNG, 100, output)) { "Unable to encode imported image." }
+    Base64.encodeToString(output.toByteArray(), Base64.NO_WRAP)
 }
+
+private fun String.toBitmapOrNull(): Bitmap? = runCatching {
+    val bytes = Base64.decode(this, Base64.NO_WRAP)
+    BitmapFactory.decodeByteArray(bytes, 0, bytes.size)
+}.getOrNull()
 
 object DrawingViewModelProvider
 {
@@ -303,7 +336,10 @@ class DrawingViewModel(
                 strokes = emptyList(),
                 currentStroke = emptyList(),
                 showShapeMenu = false,
-                showColorMenu = false
+                showColorMenu = false,
+                importedImage = null,
+                isImportingImage = false,
+                imageImportError = null
             )
         }
     }
@@ -312,25 +348,17 @@ class DrawingViewModel(
     {
         try
         {
-            val storedStrokes =
-                drawingJson.decodeFromString<List<StoredStroke>>(drawing.drawingData)
-
-            val loadedStrokes = storedStrokes.map { stroke ->
-                Stroke(
-                    points = stroke.points.map { point ->
-                        DrawingPoint(point.x, point.y)
-                    },
-                    width = stroke.width,
-                    type = BrushType.valueOf(stroke.brushType),
-                    color = Color(stroke.colorArgb)
-                )
-            }
+            val storedDrawing = decodeStoredDrawing(drawing.drawingData)
+            val loadedStrokes = storedDrawing.strokes.toDrawingStrokes()
 
             _uiState.update { state ->
                 state.copy(
-                    drawingName = drawing.name,
+                    drawingName = drawing.name.ifBlank { storedDrawing.name },
                     strokes = loadedStrokes,
-                    currentStroke = emptyList()
+                    currentStroke = emptyList(),
+                    importedImage = storedDrawing.backgroundImageBase64?.toBitmapOrNull(),
+                    isImportingImage = false,
+                    imageImportError = null
                 )
             }
             editingDrawingId = drawing.id
@@ -393,7 +421,7 @@ class DrawingViewModel(
         val state = _uiState.value
         val drawing = DrawingEntity(
             name = state.drawingName,
-            drawingData = encodeDrawing(state.strokes),
+            drawingData = encodeDrawing(state.strokes, state.drawingName, state.importedImage),
             id = editingDrawingId ?: 0
         )
 
@@ -472,7 +500,7 @@ class DrawingViewModel(
             {
                 val importedDrawing = contentResolver.openInputStream(uri)
                     ?.bufferedReader()
-                    ?.use { reader -> drawingJson.decodeFromString<StoredDrawing>(reader.readText()) }
+                    ?.use { reader -> decodeStoredDrawing(reader.readText()) }
                     ?: throw IOException("Unable to open imported drawing")
                 val importedStrokes = importedDrawing.strokes.map { stroke ->
                     Stroke(
@@ -486,7 +514,8 @@ class DrawingViewModel(
                 _uiState.update { state ->
                     state.copy(
                         strokes = importedStrokes,
-                        currentStroke = emptyList()
+                        currentStroke = emptyList(),
+                        importedImage = importedDrawing.backgroundImageBase64?.toBitmapOrNull()
                     )
                 }
                 Log.i(IMPORT_TAG, "Drawing imported from $uri")
@@ -511,6 +540,7 @@ class DrawingViewModel(
                 _uiState.update {
                     it.copy(
                         importedImage = bitmap,
+                        isImportingImage = false,
                         imageImportError = null
                     )
                 }
@@ -521,10 +551,44 @@ class DrawingViewModel(
                 _uiState.update {
                     it.copy(
                         importedImage = null,
+                        isImportingImage = false,
                         imageImportError = "Unable to import image."
                     )
                 }
             }
+        }
+    }
+
+    /** Downloads a Ktor-hosted cloud image and makes it the drawing canvas background. */
+    fun openCloudImage(imagePath: String, title: String)
+    {
+        if (_uiState.value.isImportingImage) return
+        _uiState.update { it.copy(isImportingImage = true, imageImportError = null) }
+        viewModelScope.launch {
+            ktorImageClient.downloadImage(imagePath).fold(
+                onSuccess = { bitmap ->
+                    editingDrawingId = null
+                    _uiState.update {
+                        it.copy(
+                            drawingName = title,
+                            strokes = emptyList(),
+                            currentStroke = emptyList(),
+                            importedImage = bitmap,
+                            isImportingImage = false,
+                            imageImportError = null
+                        )
+                    }
+                },
+                onFailure = { error ->
+                    _uiState.update {
+                        it.copy(
+                            importedImage = null,
+                            isImportingImage = false,
+                            imageImportError = error.message ?: "Unable to download cloud image."
+                        )
+                    }
+                }
+            )
         }
     }
 
@@ -533,12 +597,13 @@ class DrawingViewModel(
         _uiState.update {
             it.copy(
                 importedImage = null,
+                isImportingImage = false,
                 imageImportError = null
             )
         }
     }
 
-    fun exportDrawing(name: String, strokes: List<Stroke>)
+    fun exportDrawing(name: String, strokes: List<Stroke>, backgroundImage: Bitmap?)
     {
         viewModelScope.launch(Dispatchers.IO) {
             if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q)
@@ -547,19 +612,7 @@ class DrawingViewModel(
                 return@launch
             }
 
-            val exportJson = drawingJson.encodeToString(
-                StoredDrawing(
-                    name = name,
-                    strokes = strokes.map { stroke ->
-                        StoredStroke(
-                            points = stroke.points.map { point -> StoredPoint(point.x, point.y) },
-                            width = stroke.width,
-                            brushType = stroke.type.name,
-                            colorArgb = stroke.color.toArgb()
-                        )
-                    }
-                )
-            )
+            val exportJson = encodeDrawing(strokes, name, backgroundImage)
             val fileName = "${name.toExportFileName()}.json"
             val values = ContentValues().apply {
                 put(MediaStore.MediaColumns.DISPLAY_NAME, fileName)

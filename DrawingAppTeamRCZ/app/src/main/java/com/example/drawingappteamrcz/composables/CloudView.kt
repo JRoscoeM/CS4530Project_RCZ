@@ -44,7 +44,11 @@ import com.example.drawingappteamrcz.CloudViewModel
 import com.example.drawingappteamrcz.SharedDrawing
 
 @Composable
-fun CloudView(viewModel: CloudViewModel, onFinished: () -> Unit) {
+fun CloudView(
+    viewModel: CloudViewModel,
+    onOpenDrawing: (imagePath: String, title: String) -> Unit,
+    onFinished: () -> Unit
+) {
     val selectedCategory by viewModel.selectedCategory.collectAsState()
     val uiState by viewModel.uiState.collectAsState()
     var shareTarget by remember { mutableStateOf<CloudDrawing?>(null) }
@@ -95,18 +99,21 @@ fun CloudView(viewModel: CloudViewModel, onFinished: () -> Unit) {
                 state = uiState,
                 onRefresh = viewModel::refreshCloudImages,
                 onLoadThumbnail = viewModel::loadThumbnail,
-                onShareRequested = { shareTarget = it }
+                onShareRequested = { shareTarget = it },
+                onOpenDrawing = onOpenDrawing
             )
             CloudCategory.SHARED_BY_ME -> SharedByMe(
                 state = uiState,
                 onRefresh = viewModel::refreshCloudImages,
                 onLoadThumbnail = viewModel::loadThumbnail,
-                onUnshare = viewModel::unshareDrawing
+                onUnshare = viewModel::unshareDrawing,
+                onOpenDrawing = onOpenDrawing
             )
             CloudCategory.SHARED_WITH_ME -> SharedWithMe(
                 state = uiState,
                 onRefresh = viewModel::refreshCloudImages,
-                onLoadThumbnail = viewModel::loadThumbnail
+                onLoadThumbnail = viewModel::loadThumbnail,
+                onOpenDrawing = onOpenDrawing
             )
         }
     }
@@ -146,7 +153,8 @@ private fun MyCloudImages(
     state: CloudUiState,
     onRefresh: () -> Unit,
     onLoadThumbnail: (String) -> Unit,
-    onShareRequested: (CloudDrawing) -> Unit
+    onShareRequested: (CloudDrawing) -> Unit,
+    onOpenDrawing: (imagePath: String, title: String) -> Unit
 ) {
     when {
         state.isLoading -> Loading()
@@ -164,6 +172,7 @@ private fun MyCloudImages(
                     thumbnail = state.thumbnails[drawing.imagePath],
                     onLoadThumbnail = onLoadThumbnail,
                     detail = null,
+                    onOpen = { onOpenDrawing(drawing.imagePath, drawing.title) },
                     actionLabel = "Share",
                     onAction = { onShareRequested(drawing) }
                 )
@@ -177,7 +186,8 @@ private fun SharedByMe(
     state: CloudUiState,
     onRefresh: () -> Unit,
     onLoadThumbnail: (String) -> Unit,
-    onUnshare: (SharedDrawing) -> Unit
+    onUnshare: (SharedDrawing) -> Unit,
+    onOpenDrawing: (imagePath: String, title: String) -> Unit
 ) {
     when {
         state.isLoading -> Loading()
@@ -195,6 +205,7 @@ private fun SharedByMe(
                     thumbnail = state.thumbnails[drawing.imagePath],
                     onLoadThumbnail = onLoadThumbnail,
                     detail = "Shared with ${drawing.receiverEmail}",
+                    onOpen = { onOpenDrawing(drawing.imagePath, drawing.title) },
                     actionLabel = "Unshare",
                     onAction = { onUnshare(drawing) }
                 )
@@ -207,7 +218,8 @@ private fun SharedByMe(
 private fun SharedWithMe(
     state: CloudUiState,
     onRefresh: () -> Unit,
-    onLoadThumbnail: (String) -> Unit
+    onLoadThumbnail: (String) -> Unit,
+    onOpenDrawing: (imagePath: String, title: String) -> Unit
 ) {
     when {
         state.isLoading -> Loading()
@@ -225,6 +237,7 @@ private fun SharedWithMe(
                     thumbnail = state.thumbnails[drawing.imagePath],
                     onLoadThumbnail = onLoadThumbnail,
                     detail = "Shared by ${drawing.senderEmail}",
+                    onOpen = { onOpenDrawing(drawing.imagePath, drawing.title) },
                     actionLabel = null,
                     onAction = null
                 )
@@ -240,6 +253,7 @@ private fun CloudDrawingCard(
     thumbnail: Bitmap?,
     onLoadThumbnail: (String) -> Unit,
     detail: String?,
+    onOpen: (() -> Unit)?,
     actionLabel: String?,
     onAction: (() -> Unit)?
 ) {
@@ -263,6 +277,9 @@ private fun CloudDrawingCard(
             }
             Text(title, style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(top = 8.dp))
             detail?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
+            onOpen?.let {
+                Button(onClick = it, modifier = Modifier.padding(top = 8.dp)) { Text("Open in Canvas") }
+            }
             if (actionLabel != null && onAction != null) {
                 Button(onClick = onAction, modifier = Modifier.padding(top = 8.dp)) { Text(actionLabel) }
             }

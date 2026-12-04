@@ -44,6 +44,7 @@ data class DrawingUiState(
     val isDetecting: Boolean = false,
     val visionResult: String? = null,
     val importedImage: Bitmap? = null,
+    val isImportingImage: Boolean = false,
     val imageImportError: String? = null,
     val detectedObjects: List<LocalizedObjectAnnotation> = emptyList(),
     val isSavingToCloud: Boolean = false,
