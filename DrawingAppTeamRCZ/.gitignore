@@ -17,3 +17,7 @@ local.properties
 .idea/inspectionProfiles
 ktor-server-4530/uploads/
 ktor-server-4530/firebase-service-account.json
+ktor-server-4530/.gradle/
+ktor-server-4530/.idea/
+ktor-server-4530/build/
+ktor-server-4530/*.mv.db
