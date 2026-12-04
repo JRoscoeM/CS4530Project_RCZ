@@ -15,3 +15,5 @@
 .cxx
 local.properties
 .idea/inspectionProfiles
+ktor-server-4530/uploads/
+ktor-server-4530/firebase-service-account.json

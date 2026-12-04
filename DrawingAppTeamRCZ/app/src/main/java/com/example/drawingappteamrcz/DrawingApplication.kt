@@ -2,6 +2,7 @@ package com.example.drawingappteamrcz
 
 import android.app.Application
 import androidx.room3.Room
+import com.example.drawingappteamrcz.HTTPClient.KtorImageClient
 import com.example.drawingappteamrcz.HTTPClient.VisionService
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.SupervisorJob
@@ -22,5 +23,11 @@ class DrawingApplication : Application()
     }
     val visionService by lazy {
         VisionService()
+    }
+    val ktorImageClient by lazy {
+        KtorImageClient()
+    }
+    val cloudBackupRepository by lazy {
+        CloudBackupRepository()
     }
 }

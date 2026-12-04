@@ -236,6 +236,18 @@ fun DrawingView(
             Button(onClick = vm::saveDrawing) {
                 Text("Save")
             }
+            Button(
+                onClick = {
+                    scope.launch {
+                        val bitmap = canvasLayer.toImageBitmap().asAndroidBitmap()
+                            .copy(Bitmap.Config.ARGB_8888, false)
+                        vm.saveDrawingToCloud(bitmap)
+                    }
+                },
+                enabled = !uiState.isSavingToCloud
+            ) {
+                Text(if (uiState.isSavingToCloud) "Saving cloud…" else "Save to Cloud")
+            }
             Box {
                 Button(onClick = {
                     nav.navigate("dashboard")
@@ -277,6 +289,15 @@ fun DrawingView(
             ) {
                 Text(if (uiState.isDetecting) "Detecting…" else "Detect")
             }
+        }
+
+        uiState.cloudSaveMessage?.let { message ->
+            Text(
+                text = message,
+                color = if (message == "Saved to cloud.") MaterialTheme.colorScheme.primary
+                else MaterialTheme.colorScheme.error,
+                modifier = Modifier.padding(top = 8.dp)
+            )
         }
 
         Spacer(modifier = Modifier.height(16.dp))

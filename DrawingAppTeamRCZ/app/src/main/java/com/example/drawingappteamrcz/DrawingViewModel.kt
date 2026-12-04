@@ -16,6 +16,9 @@ import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import com.example.drawingappteamrcz.HTTPClient.VisionService
+import com.example.drawingappteamrcz.HTTPClient.KtorImageClient
+import com.google.firebase.Firebase
+import com.google.firebase.auth.auth
 import com.example.drawingappteamrcz.drawing.BrushType
 import com.example.drawingappteamrcz.drawing.DrawingPoint
 import com.example.drawingappteamrcz.drawing.DrawingUiState
@@ -110,7 +113,9 @@ object DrawingViewModelProvider
             DrawingViewModel(
                 repository = application.repository,
                 contentResolver = application.contentResolver,
-                visionService = application.visionService
+                visionService = application.visionService,
+                ktorImageClient = application.ktorImageClient,
+                cloudBackupRepository = application.cloudBackupRepository
             )
         }
     }
@@ -119,7 +124,9 @@ object DrawingViewModelProvider
 class DrawingViewModel(
     repository: Repository,
     private val contentResolver: ContentResolver,
-    private val visionService: VisionService
+    private val visionService: VisionService,
+    private val ktorImageClient: KtorImageClient,
+    private val cloudBackupRepository: CloudBackupRepository
 ) : ViewModel()
 {
     private val authHandler = AuthenticationHandler()
@@ -392,6 +399,62 @@ class DrawingViewModel(
             {
                 dao.updateDrawing(drawing)
             }
+        }
+    }
+
+    /** Uploads a rendered drawing to Ktor, then stores its backup metadata in Firestore. */
+    fun saveDrawingToCloud(bitmap: Bitmap)
+    {
+        if (_uiState.value.isSavingToCloud) return
+        val user = Firebase.auth.currentUser
+        if (user == null)
+        {
+            _uiState.update { it.copy(cloudSaveMessage = "Sign in before saving to the cloud.") }
+            return
+        }
+
+        val title = _uiState.value.drawingName.ifBlank { "Untitled drawing" }
+        _uiState.update { it.copy(isSavingToCloud = true, cloudSaveMessage = null) }
+        viewModelScope.launch {
+            val upload = ktorImageClient.uploadPng(bitmap)
+            upload.fold(
+                onSuccess = { uploaded ->
+                    runCatching {
+                        cloudBackupRepository.saveBackup(
+                            userId = user.uid,
+                            userEmail = user.email,
+                            imageUrl = ktorImageClient.imageUrl(uploaded.imagePath),
+                            imagePath = uploaded.imagePath,
+                            title = title
+                        )
+                    }.fold(
+                        onSuccess = {
+                            _uiState.update {
+                                it.copy(
+                                    isSavingToCloud = false,
+                                    cloudSaveMessage = "Saved to cloud."
+                                )
+                            }
+                        },
+                        onFailure = { error ->
+                            _uiState.update {
+                                it.copy(
+                                    isSavingToCloud = false,
+                                    cloudSaveMessage = error.message ?: "Could not save drawing metadata."
+                                )
+                            }
+                        }
+                    )
+                },
+                onFailure = { error ->
+                    _uiState.update {
+                        it.copy(
+                            isSavingToCloud = false,
+                            cloudSaveMessage = error.message ?: "Could not upload drawing."
+                        )
+                    }
+                }
+            )
         }
     }
 
