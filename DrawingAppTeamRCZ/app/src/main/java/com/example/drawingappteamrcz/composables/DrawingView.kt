@@ -14,6 +14,7 @@ import androidx.compose.ui.graphics.layer.drawLayer
 import androidx.compose.ui.graphics.rememberGraphicsLayer
 import kotlinx.coroutines.launch
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -22,20 +23,27 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawingPadding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextField
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
@@ -51,7 +59,6 @@ import com.example.drawingappteamrcz.DrawingViewModel
 import com.example.drawingappteamrcz.drawing.BrushType
 import com.example.drawingappteamrcz.drawing.DrawingPoint
 import com.example.drawingappteamrcz.drawing.DrawingUiState
-import com.example.drawingappteamrcz.encodeDrawing
 
 import kotlin.math.abs
 
@@ -133,6 +140,7 @@ fun DrawingView(
     // Records the canvas (including its white background) so it can be sent to the Vision API
     val canvasLayer = rememberGraphicsLayer()
     val scope = rememberCoroutineScope()
+    val canvasShape = RoundedCornerShape(12.dp)
 
     // TEMPORARY: plain-text display of Vision results
     uiState.visionResult?.let { result ->
@@ -151,32 +159,61 @@ fun DrawingView(
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .background(MaterialTheme.colorScheme.primaryContainer)
-            .padding(16.dp)
+            .background(MaterialTheme.colorScheme.background)
+            .safeDrawingPadding()
+            .padding(16.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-
-        Spacer(modifier = Modifier.height(8.dp))
-
+        // Back, name, save
         Row(
             modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(16.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Column(modifier = Modifier.weight(1f)) {
-                Text("Brush size: ${uiState.penSize.toInt()}")
-                Slider(
-                    value = uiState.penSize,
-                    onValueChange = onPenSizeChanged,
-                    valueRange = 0f..100f,
-                    steps = 99,
-                    modifier = Modifier.fillMaxWidth()
-                )
+            TextButton(onClick = onFinished) {
+                Text("Back")
             }
+            OutlinedTextField(
+                value = uiState.drawingName,
+                onValueChange = vm::setDrawingName,
+                label = { Text("Drawing name") },
+                singleLine = true,
+                modifier = Modifier.weight(1f)
+            )
+            Button(onClick = vm::saveDrawing) {
+                Text("Save")
+            }
+        }
 
+        // Brush size
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(
+                "Size ${uiState.penSize.toInt()}",
+                style = MaterialTheme.typography.labelLarge,
+                modifier = Modifier.width(56.dp)
+            )
+            Slider(
+                value = uiState.penSize,
+                onValueChange = onPenSizeChanged,
+                valueRange = 1f..100f,
+                modifier = Modifier.weight(1f)
+            )
+        }
 
-
+        // Tools and actions
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .horizontalScroll(rememberScrollState()),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
             Box {
-                Button(onClick = onBrushMenuRequested) {
+                OutlinedButton(onClick = onBrushMenuRequested) {
                     Text(uiState.selectedShape.label)
                 }
 
@@ -194,10 +231,12 @@ fun DrawingView(
             }
 
             Box {
-                Button(onClick = onColorMenuRequested) {
+                OutlinedButton(onClick = onColorMenuRequested) {
+                    ColorSwatch(uiState.selectedColor)
+                    Spacer(Modifier.width(8.dp))
                     Text(
                         all_colors.entries.find { it.value == uiState.selectedColor }?.key
-                            ?: "Select Color"
+                            ?: "Color"
                     )
                 }
 
@@ -208,63 +247,35 @@ fun DrawingView(
                     all_colors.forEach { (name, color) ->
                         DropdownMenuItem(
                             text = { Text(name) },
+                            leadingIcon = { ColorSwatch(color) },
                             onClick = { onColorSelected(color) }
                         )
                     }
                 }
             }
-        }
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Text("Name this Drawing: ")
-            TextField(
-                value = uiState.drawingName,
-                onValueChange = vm::setDrawingName,
-                modifier = Modifier.weight(1f)
-            )
-        }
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .horizontalScroll(rememberScrollState()),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Button(onClick = vm::saveDrawing) {
-                Text("Save")
-            }
-            Box {
-                Button(onClick = {
-                    nav.navigate("dashboard")
-                }) {
-                    Text(text = "Home")
-                }
-            }
-            Button(
+
+            OutlinedButton(
                 onClick = {
                     importDrawingLauncher.launch(arrayOf("application/json"))
                 }
             ) {
                 Text("Import")
             }
-            Button(
+            OutlinedButton(
                 onClick = {
                     vm.exportDrawing(uiState.drawingName, uiState.strokes)
                 }
             ) {
                 Text("Export")
             }
-            Button(
+            OutlinedButton(
                 onClick = {
                     importImageLauncher.launch("image/*")
                 }
             ) {
-                Text("Import Image")
+                Text("Import image")
             }
-            Button(
+            OutlinedButton(
                 onClick = {
                     scope.launch {
                         // copy() converts a possible HARDWARE bitmap into one we can compress
@@ -279,104 +290,127 @@ fun DrawingView(
             }
         }
 
-        Spacer(modifier = Modifier.height(16.dp))
-
-        Canvas(
+        Box(
             modifier = Modifier
                 .fillMaxWidth()
                 .weight(1f)
-                .drawWithContent {
-                    canvasLayer.record { this@drawWithContent.drawContent() }
-                    drawLayer(canvasLayer)
-                }
-                .background(Color.White)
-                .pointerInput(uiState.selectedShape) {
-                    detectDragGestures(
-                        onDragStart = { offset ->
-                            startPosition = offset.toDrawingPoint()
-                            endPosition = startPosition
-                            if (uiState.selectedShape == BrushType.DRAW) {
-                                onStrokeStarted(startPosition!!)
-                            }
-                        },
-                        onDrag = { change, _ ->
-                            change.consume()
-                            endPosition = change.position.toDrawingPoint()
-                            if (uiState.selectedShape == BrushType.DRAW) {
-                                onStrokeExtended(endPosition!!)
-                            }
-                        },
-                        onDragEnd = {
-                            if (uiState.selectedShape == BrushType.DRAW) {
-                                onStrokeFinished()
-                            } else {
-                                startPosition?.let { start ->
-                                    endPosition?.let { end ->
-                                        onStrokeStarted(start)
-                                        onStrokeExtended(end)
-                                        onStrokeFinished()
+                .clip(canvasShape)
+                .border(1.dp, MaterialTheme.colorScheme.outlineVariant, canvasShape)
+        ) {
+            Canvas(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .drawWithContent {
+                        canvasLayer.record { this@drawWithContent.drawContent() }
+                        drawLayer(canvasLayer)
+                    }
+                    .background(Color.White)
+                    .pointerInput(uiState.selectedShape) {
+                        detectDragGestures(
+                            onDragStart = { offset ->
+                                startPosition = offset.toDrawingPoint()
+                                endPosition = startPosition
+                                if (uiState.selectedShape == BrushType.DRAW) {
+                                    onStrokeStarted(startPosition!!)
+                                }
+                            },
+                            onDrag = { change, _ ->
+                                change.consume()
+                                endPosition = change.position.toDrawingPoint()
+                                if (uiState.selectedShape == BrushType.DRAW) {
+                                    onStrokeExtended(endPosition!!)
+                                }
+                            },
+                            onDragEnd = {
+                                if (uiState.selectedShape == BrushType.DRAW) {
+                                    onStrokeFinished()
+                                } else {
+                                    startPosition?.let { start ->
+                                        endPosition?.let { end ->
+                                            onStrokeStarted(start)
+                                            onStrokeExtended(end)
+                                            onStrokeFinished()
+                                        }
                                     }
                                 }
+                                startPosition = null
+                                endPosition = null
+                            },
+                            onDragCancel = {
+                                if (uiState.selectedShape == BrushType.DRAW) {
+                                    onStrokeFinished()
+                                }
+                                startPosition = null
+                                endPosition = null
                             }
-                            startPosition = null
-                            endPosition = null
-                        },
-                        onDragCancel = {
-                            if (uiState.selectedShape == BrushType.DRAW) {
-                                onStrokeFinished()
+                        )
+                    }
+            ) {
+                uiState.strokes.forEach { stroke ->
+                    stroke.points.zipWithNext().forEach { (start, end) ->
+                        if (stroke.type == BrushType.LINE || stroke.type == BrushType.DRAW)
+                        {
+                            clipRect {
+                                drawLine(
+                                    color = stroke.color,
+                                    start = Offset(start.x, start.y),
+                                    end = Offset(end.x, end.y),
+                                    strokeWidth = stroke.width,
+                                    cap = StrokeCap.Round
+                                )
                             }
-                            startPosition = null
-                            endPosition = null
                         }
-                    )
-                }
-        ) {
-            uiState.strokes.forEach { stroke ->
-                stroke.points.zipWithNext().forEach { (start, end) ->
-                    if (stroke.type == BrushType.LINE || stroke.type == BrushType.DRAW)
-                    {
-                        clipRect {
-                            drawLine(
-                                color = stroke.color,
-                                start = Offset(start.x, start.y),
-                                end = Offset(end.x, end.y),
-                                strokeWidth = stroke.width,
-                                cap = StrokeCap.Round
-                            )
+                        if (stroke.type == BrushType.CIRCLE)
+                        {
+                            clipRect {
+                                drawCircle(
+                                    color = stroke.color,
+                                    center = Offset(start.x, start.y),
+                                    radius = Offset(end.x - start.x, end.y - start.y).getDistance(),
+                                    style = Stroke(width = stroke.width)
+                                )
+                            }
                         }
-                    }
-                    if (stroke.type == BrushType.CIRCLE)
-                    {
-                        clipRect {
-                            drawCircle(
-                                color = stroke.color,
-                                center = Offset(start.x, start.y),
-                                radius = Offset(end.x - start.x, end.y - start.y).getDistance(),
-                                style = Stroke(width = stroke.width)
-                            )
-                        }
-                    }
-                    if (stroke.type == BrushType.RECTANGLE)
-                    {
-                        clipRect {
-                            drawRect(
-                                color = stroke.color,
-                                topLeft = Offset(
-                                    minOf(start.x, end.x),
-                                    minOf(start.y, end.y)
-                                ),
-                                size = Size(
-                                    abs(end.x - start.x),
-                                    abs(end.y - start.y)
-                                ),
-                                style = Stroke(width = stroke.width)
-                            )
+                        if (stroke.type == BrushType.RECTANGLE)
+                        {
+                            clipRect {
+                                drawRect(
+                                    color = stroke.color,
+                                    topLeft = Offset(
+                                        minOf(start.x, end.x),
+                                        minOf(start.y, end.y)
+                                    ),
+                                    size = Size(
+                                        abs(end.x - start.x),
+                                        abs(end.y - start.y)
+                                    ),
+                                    style = Stroke(width = stroke.width)
+                                )
+                            }
                         }
                     }
                 }
             }
+
+            // Shown while the drawing is being uploaded to the Vision API
+            if (uiState.isDetecting)
+            {
+                CircularProgressIndicator(Modifier.align(Alignment.Center))
+            }
         }
     }
+}
+
+@Composable
+private fun ColorSwatch(color: Color)
+{
+    Box(
+        Modifier
+            .size(16.dp)
+            .clip(CircleShape)
+            .background(color)
+            .border(1.dp, MaterialTheme.colorScheme.outline, CircleShape)
+    )
 }
 
 private fun Offset.toDrawingPoint() = DrawingPoint(x = x, y = y)

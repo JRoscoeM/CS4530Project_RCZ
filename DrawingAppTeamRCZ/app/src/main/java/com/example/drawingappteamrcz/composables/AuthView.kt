@@ -1,14 +1,19 @@
 package com.example.drawingappteamrcz.composables
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawingPadding
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedSecureTextField
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
@@ -22,6 +27,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
 import com.example.drawingappteamrcz.DrawingViewModel
 
 private enum class AuthMode { Choose, SignIn, SignUp }
@@ -38,42 +45,64 @@ fun AuthView(vm: DrawingViewModel, onAuthenticated: () -> Unit)
         mode = AuthMode.Choose
     }
     Column(
-        modifier = Modifier.fillMaxSize(),
-        verticalArrangement = Arrangement.Center,
+        modifier = Modifier
+            .fillMaxSize()
+            .background(MaterialTheme.colorScheme.background)
+            .safeDrawingPadding()
+            .padding(24.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterVertically),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
+        Text(
+            text = when (mode)
+            {
+                AuthMode.Choose -> "Drawing App"
+                AuthMode.SignIn -> "Sign in"
+                AuthMode.SignUp -> "Create account"
+            },
+            style = MaterialTheme.typography.headlineMedium
+        )
+
+        // Keeps the form from stretching too wide on tablets
+        val formModifier = Modifier
+            .widthIn(max = 400.dp)
+            .fillMaxWidth()
+
         when (mode)
         {
-            AuthMode.Choose -> Row(
-                horizontalArrangement = Arrangement.Center,
-                verticalAlignment = Alignment.CenterVertically
+            AuthMode.Choose -> Column(
+                modifier = formModifier,
+                verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
-                Button(onClick = {
-                    mode = AuthMode.SignIn
-                }) {
-                    Text("Sign In")
+                Button(
+                    onClick = { mode = AuthMode.SignIn },
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Text("Sign in")
                 }
-                Button({
-                    mode = AuthMode.SignUp
-                }) {
-                    Text("Sign Up")
+                OutlinedButton(
+                    onClick = { mode = AuthMode.SignUp },
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Text("Create account")
                 }
             }
 
             AuthMode.SignIn -> Column(
-                horizontalAlignment = Alignment.CenterHorizontally
+                modifier = formModifier,
+                verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
                 val emailState = rememberTextFieldState()
-                Text("Enter your Email address:")
                 OutlinedTextField(
                     state = emailState,
-                    placeholder = { Text("email") }
+                    label = { Text("Email") },
+                    modifier = Modifier.fillMaxWidth()
                 )
                 val passwordState = rememberTextFieldState()
-                Text("Enter your password:")
                 OutlinedSecureTextField(
                     state = passwordState,
-                    placeholder = { Text("password") }
+                    label = { Text("Password") },
+                    modifier = Modifier.fillMaxWidth()
                 )
                 Button(
                     enabled = !authState.isLoading,
@@ -82,28 +111,36 @@ fun AuthView(vm: DrawingViewModel, onAuthenticated: () -> Unit)
                             emailState.text.toString(),
                             passwordState.text.toString()
                         )
-                    }) {
+                    },
+                    modifier = Modifier.fillMaxWidth()
+                ) {
                     Text("Sign in")
                 }
-                TextButton(onClick = { mode = AuthMode.Choose }) {
+                TextButton(
+                    onClick = { mode = AuthMode.Choose },
+                    modifier = Modifier.fillMaxWidth()
+                ) {
                     Text("Back")
                 }
             }
 
             AuthMode.SignUp -> Column(
-                horizontalAlignment = Alignment.CenterHorizontally
+                modifier = formModifier,
+                verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
                 val emailState = rememberTextFieldState()
-                Text("Enter your Email address:")
                 OutlinedTextField(
                     state = emailState,
-                    placeholder = { Text("example@gmail.com") }
+                    label = { Text("Email") },
+                    placeholder = { Text("example@gmail.com") },
+                    modifier = Modifier.fillMaxWidth()
                 )
                 val passwordState = rememberTextFieldState()
-                Text("Enter your password:")
                 OutlinedSecureTextField(
                     state = passwordState,
-                    placeholder = { Text("At least 6 characters") }
+                    label = { Text("Password") },
+                    placeholder = { Text("At least 6 characters") },
+                    modifier = Modifier.fillMaxWidth()
                 )
                 Button(
                     enabled = !authState.isLoading,
@@ -112,15 +149,27 @@ fun AuthView(vm: DrawingViewModel, onAuthenticated: () -> Unit)
                             emailState.text.toString(),
                             passwordState.text.toString()
                         )
-                    }) {
-                    Text("Sign up")
+                    },
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Text("Create account")
                 }
-                TextButton(onClick = { mode = AuthMode.Choose }) {
+                TextButton(
+                    onClick = { mode = AuthMode.Choose },
+                    modifier = Modifier.fillMaxWidth()
+                ) {
                     Text("Back")
                 }
             }
         }
         if (authState.isLoading) CircularProgressIndicator()
-        authState.error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+        authState.error?.let {
+            Text(
+                it,
+                color = MaterialTheme.colorScheme.error,
+                textAlign = TextAlign.Center,
+                modifier = formModifier
+            )
+        }
     }
 }

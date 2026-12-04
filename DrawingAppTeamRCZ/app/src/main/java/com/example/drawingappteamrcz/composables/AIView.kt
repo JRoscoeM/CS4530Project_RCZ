@@ -3,6 +3,11 @@ package com.example.drawingappteamrcz.composables
 import android.net.Uri
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.safeDrawingPadding
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -11,7 +16,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -91,24 +95,29 @@ fun AIView(
         )
     }
 
+    val previewShape = RoundedCornerShape(12.dp)
+
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .background(MaterialTheme.colorScheme.primaryContainer)
+            .background(MaterialTheme.colorScheme.background)
+            .safeDrawingPadding()
             .padding(16.dp),
         verticalArrangement = Arrangement.Top
     ) {
-        Button(onClick = { navController.navigate("dashboard") }) {
+        TextButton(onClick = { navController.popBackStack("dashboard", inclusive = false) }) {
             Text(text = "Home")
         }
 
-        Spacer(modifier = Modifier.height(16.dp))
+        Spacer(modifier = Modifier.height(12.dp))
 
         Box(
             modifier = Modifier
                 .fillMaxWidth()
                 .weight(1f)
-                .background(MaterialTheme.colorScheme.surfaceVariant),
+                .clip(previewShape)
+                .border(1.dp, MaterialTheme.colorScheme.outlineVariant, previewShape)
+                .background(MaterialTheme.colorScheme.surfaceContainer),
             contentAlignment = Alignment.Center
         ) {
             when {
@@ -181,6 +190,11 @@ fun AIView(
                         }
                     }
                 }
+            }
+
+            // Shown while the image is being uploaded to the Vision API
+            if (uiState.isDetecting) {
+                CircularProgressIndicator()
             }
         }
     }

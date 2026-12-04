@@ -1,7 +1,10 @@
 package com.example.drawingappteamrcz.navigation
 
 import android.net.Uri
+import android.widget.Toast
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.ui.platform.LocalContext
 import androidx.navigation.NavHostController
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
@@ -23,6 +26,13 @@ fun DrawingAppNav(
     modifier: Modifier = Modifier
 )
 {
+    val context = LocalContext.current
+    LaunchedEffect(Unit) {
+        myVM.messages.collect { message ->
+            Toast.makeText(context, message, Toast.LENGTH_SHORT).show()
+        }
+    }
+
     NavHost(myNavController, startDestination, modifier = modifier) {
         composable("dashboard") {
             DashboardView(

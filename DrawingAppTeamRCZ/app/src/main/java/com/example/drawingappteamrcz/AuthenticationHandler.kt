@@ -1,6 +1,7 @@
 package com.example.drawingappteamrcz
 
 import com.google.firebase.Firebase
+import com.google.firebase.FirebaseNetworkException
 import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.auth.auth
 
@@ -36,7 +37,7 @@ class AuthenticationHandler
                         onSuccess()
                     } else
                     {
-                        onFailure(task.exception?.localizedMessage ?: "Sign-up Failed!")
+                        onFailure(task.exception.toAuthMessage("Sign-up Failed!"))
                     }
                 }
         }
@@ -62,9 +63,18 @@ class AuthenticationHandler
                         onSuccess()
                     } else
                     {
-                        onFailure(task.exception?.localizedMessage ?: "Sign-in Failed!")
+                        onFailure(task.exception.toAuthMessage("Sign-in Failed!"))
                     }
                 }
         }
     }
+
+    private fun Exception?.toAuthMessage(fallback: String): String =
+        if (this is FirebaseNetworkException)
+        {
+            "No internet connection. Check your connection and try again."
+        } else
+        {
+            this?.localizedMessage ?: fallback
+        }
 }

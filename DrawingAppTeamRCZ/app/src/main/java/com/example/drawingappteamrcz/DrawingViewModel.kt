@@ -16,11 +16,14 @@ import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import com.example.drawingappteamrcz.HTTPClient.VisionService
+import com.example.drawingappteamrcz.HTTPClient.toUserMessage
 import com.example.drawingappteamrcz.drawing.BrushType
 import com.example.drawingappteamrcz.drawing.DrawingPoint
 import com.example.drawingappteamrcz.drawing.DrawingUiState
 import com.example.drawingappteamrcz.drawing.Stroke
+import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -134,6 +137,15 @@ class DrawingViewModel(
 
     val uiState: StateFlow<DrawingUiState> = _uiState.asStateFlow()
     val authState: StateFlow<AuthState> = _authState.asStateFlow()
+
+    // One-off messages (shown as toasts) for things like "Drawing saved" or network errors
+    private val _messages = Channel<String>(Channel.BUFFERED)
+    val messages: Flow<String> = _messages.receiveAsFlow()
+
+    private fun showMessage(text: String)
+    {
+        _messages.trySend(text)
+    }
     val drawingsReadOnly: Flow<List<DrawingEntity>> = dao.getAllDrawings().stateIn(
         viewModelScope,
         SharingStarted.WhileSubscribed(), // TODO give WhileSubscribed() a param?
@@ -360,6 +372,7 @@ class DrawingViewModel(
                             detectedObjects = emptyList(),
                         )
                     }
+                    showMessage(e.toUserMessage())
                 }
             )
         }
@@ -392,6 +405,7 @@ class DrawingViewModel(
             {
                 dao.updateDrawing(drawing)
             }
+            showMessage("Drawing saved")
         }
     }
 
@@ -421,9 +435,11 @@ class DrawingViewModel(
                     )
                 }
                 Log.i(IMPORT_TAG, "Drawing imported from $uri")
+                showMessage("Drawing imported")
             } catch (exception: Exception)
             {
                 Log.e(IMPORT_TAG, "Unable to import drawing", exception)
+                showMessage("Couldn't import that file")
             }
         }
     }
@@ -455,6 +471,7 @@ class DrawingViewModel(
                         imageImportError = "Unable to import image."
                     )
                 }
+                showMessage("Couldn't open that image")
             }
         }
     }
@@ -475,6 +492,7 @@ class DrawingViewModel(
             if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q)
             {
                 Log.w(EXPORT_TAG, "Export requires Android 10 or later")
+                showMessage("Export requires Android 10 or later")
                 return@launch
             }
 
@@ -507,6 +525,7 @@ class DrawingViewModel(
             if (exportUri == null)
             {
                 Log.e(EXPORT_TAG, "Unable to create MediaStore entry for $fileName")
+                showMessage("Export failed")
                 return@launch
             }
 
@@ -523,10 +542,12 @@ class DrawingViewModel(
                     null
                 )
                 Log.i(EXPORT_TAG, "Drawing exported to $exportUri")
+                showMessage("Exported to Downloads/DrawingApp")
             } catch (exception: Exception)
             {
                 contentResolver.delete(exportUri, null, null)
                 Log.e(EXPORT_TAG, "Unable to export drawing", exception)
+                showMessage("Export failed")
             }
         }
     }
