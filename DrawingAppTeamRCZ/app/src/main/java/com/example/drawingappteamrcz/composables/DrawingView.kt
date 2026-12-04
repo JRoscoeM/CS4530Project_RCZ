@@ -10,6 +10,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.graphics.asAndroidBitmap
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.layer.drawLayer
 import androidx.compose.ui.graphics.rememberGraphicsLayer
 import kotlinx.coroutines.launch
@@ -52,6 +53,8 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.IntSize
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.navigation.NavHostController
@@ -61,6 +64,7 @@ import com.example.drawingappteamrcz.drawing.DrawingPoint
 import com.example.drawingappteamrcz.drawing.DrawingUiState
 
 import kotlin.math.abs
+import kotlin.math.roundToInt
 
 val all_colors = mapOf(
     "Red" to Color.Red,
@@ -276,7 +280,7 @@ fun DrawingView(
             }
             OutlinedButton(
                 onClick = {
-                    vm.exportDrawing(uiState.drawingName, uiState.strokes)
+                    vm.exportDrawing(uiState.drawingName, uiState.strokes, uiState.importedImage)
                 }
             ) {
                 Text("Export")
@@ -359,6 +363,21 @@ fun DrawingView(
                         )
                     }
             ) {
+                // Background image (e.g. a drawing opened from the cloud), scaled to fit
+                uiState.importedImage?.let { bitmap ->
+                    val image = bitmap.asImageBitmap()
+                    val scale = minOf(size.width / image.width, size.height / image.height)
+                    val drawWidth = (image.width * scale).roundToInt()
+                    val drawHeight = (image.height * scale).roundToInt()
+                    drawImage(
+                        image = image,
+                        dstOffset = IntOffset(
+                            ((size.width - drawWidth) / 2f).roundToInt(),
+                            ((size.height - drawHeight) / 2f).roundToInt()
+                        ),
+                        dstSize = IntSize(drawWidth, drawHeight)
+                    )
+                }
                 uiState.strokes.forEach { stroke ->
                     stroke.points.zipWithNext().forEach { (start, end) ->
                         if (stroke.type == BrushType.LINE || stroke.type == BrushType.DRAW)
@@ -405,8 +424,8 @@ fun DrawingView(
                 }
             }
 
-            // Shown while the drawing is being uploaded (Vision API or cloud backup)
-            if (uiState.isDetecting || uiState.isSavingToCloud)
+            // Shown while uploading (Vision API, cloud backup) or downloading a cloud image
+            if (uiState.isDetecting || uiState.isSavingToCloud || uiState.isImportingImage)
             {
                 CircularProgressIndicator(Modifier.align(Alignment.Center))
             }

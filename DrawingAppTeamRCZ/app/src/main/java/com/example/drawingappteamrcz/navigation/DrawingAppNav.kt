@@ -94,6 +94,10 @@ fun DrawingAppNav(
             val cloudViewModel: CloudViewModel = viewModel(factory = CloudViewModelProvider.Factory)
             CloudView(
                 viewModel = cloudViewModel,
+                onOpenDrawing = { imagePath, title ->
+                    myVM.openCloudImage(imagePath, title)
+                    myNavController.navigate("drawing")
+                },
                 onFinished = {
                     myNavController.navigate("dashboard") {
                         popUpTo("dashboard") { inclusive = false }
